@@ -105,7 +105,6 @@ import com.wxjxpp.neiro.core.model.Song
 import com.wxjxpp.neiro.ui.components.AlbumBlurBackground
 import com.wxjxpp.neiro.ui.components.HyperOsBackground
 import com.wxjxpp.neiro.ui.components.SongCover
-import com.wxjxpp.neiro.ui.components.TopBarBlurMode
 import com.wxjxpp.neiro.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -126,10 +125,7 @@ fun PlayerDetailScreen(
     lyricsOffsetMs: Long,
     ambientGlow: Boolean,
     topBarBlurEnabled: Boolean = true,
-    topBarBlurMode: TopBarBlurMode = TopBarBlurMode.Gradient,
     queue: List<Song>,
-    lyricsAlign: String = "center",
-    springLyrics: Boolean = false,
     lyricsFontScale: Float = 1f,
     lyricsGapScale: Float = 1f,
     pureModeDefault: Boolean = false,
@@ -194,6 +190,10 @@ fun PlayerDetailScreen(
                     uri.startsWith("content://") ->
                         context.contentResolver.openInputStream(android.net.Uri.parse(uri))
                             ?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                    uri.startsWith("file://") ->
+                        // 内嵌封面抽取后落在缓存目录，以 file:// 地址保存
+                        android.net.Uri.parse(uri).path
+                            ?.let { android.graphics.BitmapFactory.decodeFile(it, opts) }
                     uri.startsWith("http") -> {
                         val req = coil.request.ImageRequest.Builder(context)
                             .data(uri)
@@ -223,6 +223,10 @@ fun PlayerDetailScreen(
             }
         }
     }
+    // 背景主色：由澎湃背景在解析完封面后回传（与背景着色器同一套配色）。
+    // 未启用澎湃背景时回退到本屏自己提取的封面主色——背景本身就是模糊封面，同色系依然成立。
+    var backgroundPalette by remember(song.id) { mutableStateOf<List<Int>>(emptyList()) }
+
     val immersiveScheme = remember(vividPalette, song.id, isDarkTheme, vividMode) {
         var dark = darkColorScheme(
             primary = Color(song.coverSeedColor),
@@ -325,6 +329,30 @@ fun PlayerDetailScreen(
             tertiary = accentColor,
         )
     }
+    // 按钮取色：与背景同色系——直接用背景那套封面主色，不再单独挑"对比强调色"。
+    // 底色在主色上做轻微提亮/压暗，保证按钮在同色背景上仍然可辨；图标色按亮度取反差。
+    val buttonContainer = remember(backgroundPalette, vividPalette, isDarkTheme) {
+        val base = backgroundPalette.firstOrNull()
+            ?: vividPalette.firstOrNull()?.toArgb()
+        if (base == null) {
+            if (isDarkTheme) Color(0xFF2A2C33) else Color(0xFFE9ECF2)
+        } else {
+            Color(
+                androidx.core.graphics.ColorUtils.blendARGB(
+                    base,
+                    if (isDarkTheme) android.graphics.Color.WHITE else android.graphics.Color.BLACK,
+                    if (isDarkTheme) 0.14f else 0.10f,
+                ),
+            )
+        }
+    }
+    val buttonContent = remember(buttonContainer) {
+        if (androidx.core.graphics.ColorUtils.calculateLuminance(buttonContainer.toArgb()) > 0.42f) {
+            Color(0xFF14141A)
+        } else {
+            Color.White
+        }
+    }
     androidx.compose.material3.MaterialTheme(colorScheme = finalScheme) {
     Box(modifier = Modifier.fillMaxSize()) {
         // 播放页与歌词页共用同一背景：澎湃流光；关闭流光或系统低于 Android 13 时用高斯模糊专辑图。
@@ -340,6 +368,7 @@ fun PlayerDetailScreen(
                 embeddedArtUri = (song.location as? MediaLocation.Local)?.uri,
                 paused = !state.isPlaying,
                 modifier = Modifier.fillMaxSize(),
+                onPalette = { backgroundPalette = it },
             )
         } else {
             AlbumBlurBackground(
@@ -417,8 +446,8 @@ fun PlayerDetailScreen(
                     PlayerTransportRow(
                         state = state,
                         pureMode = pureMode,
-                        isDarkTheme = isDarkTheme,
-                        canvasLum = canvasLum,
+                        buttonContainer = buttonContainer,
+                        buttonContent = buttonContent,
                         onTogglePlay = onTogglePlay,
                         onNext = onNext,
                         onPrevious = onPrevious,
@@ -675,8 +704,8 @@ fun PlayerDetailScreen(
                 PlayerTransportRow(
                     state = state,
                     pureMode = pureMode,
-                    isDarkTheme = isDarkTheme,
-                    canvasLum = canvasLum,
+                    buttonContainer = buttonContainer,
+                    buttonContent = buttonContent,
                     onTogglePlay = onTogglePlay,
                     onNext = onNext,
                     onPrevious = onPrevious,
@@ -948,8 +977,8 @@ private fun PlayerSeekSection(
 private fun PlayerTransportRow(
     state: PlaybackState,
     pureMode: Boolean,
-    isDarkTheme: Boolean,
-    canvasLum: Double,
+    buttonContainer: Color,
+    buttonContent: Color,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -998,15 +1027,11 @@ private fun PlayerTransportRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppTheme.dimens.spaceSm),
         ) {
-            val vivid = !isDarkTheme
-            val sideColors = if (vivid) {
-                IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (canvasLum < 0.5f) Color(0xFFE9ECF2) else Color(0xFF2A2C33),
-                    contentColor = if (canvasLum < 0.5f) Color(0xFF1A1C22) else Color(0xFFF2F3F7),
-                )
-            } else {
-                IconButtonDefaults.filledTonalIconButtonColors()
-            }
+            // 两侧按钮：与播放键同一套背景色，半透明叠在背景上（同色系、不抢视线）
+            val sideColors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = buttonContainer.copy(alpha = 0.55f),
+                contentColor = buttonContent,
+            )
             FilledIconButton(
                 onClick = onPrevious,
                 shapes = IconButtonDefaults.shapes(
@@ -1056,7 +1081,10 @@ private fun PlayerTransportRow(
                     ),
                 ),
                 interactionSource = playInteraction,
-                colors = IconButtonDefaults.filledIconButtonColors(),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = buttonContainer,
+                    contentColor = buttonContent,
+                ),
             ) {
                 Icon(
                     imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
