@@ -91,8 +91,8 @@ data class ShellUiState(
     val pauseOnHeadphoneDisconnect: Boolean = true,
     /** 他源发声自动暂停。 */
     val pauseOnAudioFocusLoss: Boolean = true,
-    /** 播放页动态流光背景（默认关闭，减少播控页 GPU 负载）。 */
-    val ambientGlow: Boolean = false,
+    /** 播放页动态流光背景（HyperOS 风格，默认开启）。 */
+    val ambientGlow: Boolean = true,
     /** Expr：均衡器状态（开关 + 10 段增益 dB + 自定义预设 JSON）。 */
     val replayGainEnabled: Boolean = false,
     val eqEnabled: Boolean = false,

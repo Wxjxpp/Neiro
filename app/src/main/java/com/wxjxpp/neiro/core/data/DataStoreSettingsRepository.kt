@@ -327,7 +327,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
 
     /** 播放页动态流光背景（根据封面取色流动渐变，默认关闭）。 */
     fun observeAmbientGlow(): Flow<Boolean> =
-        store.data.map { it[Keys.AmbientGlow] ?: false }
+        store.data.map { it[Keys.AmbientGlow] ?: true }
     suspend fun setAmbientGlow(enabled: Boolean) {
         store.edit { it[Keys.AmbientGlow] = enabled }
     }

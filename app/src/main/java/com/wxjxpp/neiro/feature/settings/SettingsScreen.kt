@@ -63,6 +63,7 @@ fun SettingsScreen(
     pauseOnAudioFocusLoss: Boolean = true,
     topBarBlurEnabled: Boolean = true,
     topBarBlurModeStr: String = "gradient",
+    ambientGlow: Boolean = true,
     onFloatingPlayerBarChange: (Boolean) -> Unit,
     onShowTranslationChange: (Boolean) -> Unit,
     onReplayGainChange: (Boolean) -> Unit = {},
@@ -73,6 +74,7 @@ fun SettingsScreen(
     onPauseOnAudioFocusLossChange: (Boolean) -> Unit = {},
     onTopBarBlurEnabledChange: (Boolean) -> Unit = {},
     onTopBarBlurModeChange: (String) -> Unit = {},
+    onAmbientGlowChange: (Boolean) -> Unit = {},
     lyricsAlign: String = "center",
     lyricsFontScale: Float = 1f,
     lyricsGapScale: Float = 1f,
@@ -419,6 +421,13 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = AppTheme.dimens.spaceSm),
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
+                    SwitchRow(
+                        title = "澎湃流光背景",
+                        subtitle = "播放页使用 HyperOS 风格的流动渐变背景，颜色取自专辑封面（Android 13+；低版本为封面模糊流光）",
+                        checked = ambientGlow,
+                        onCheckedChange = onAmbientGlowChange,
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
                     SwitchRow(

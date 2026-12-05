@@ -125,8 +125,10 @@ import com.wxjxpp.neiro.core.model.PlaybackState
 import com.wxjxpp.neiro.core.model.Quality
 import com.wxjxpp.neiro.core.model.RepeatMode
 import com.wxjxpp.neiro.core.model.Song
+import android.os.Build
 import com.wxjxpp.neiro.ui.components.AlbumBlurBackground
 import com.wxjxpp.neiro.ui.components.FluidGlowBackground
+import com.wxjxpp.neiro.ui.components.HyperOsBackground
 import com.wxjxpp.neiro.ui.components.TopBarBlurMode
 import com.wxjxpp.neiro.ui.components.topBarBlur
 import com.wxjxpp.neiro.ui.components.SongCover
@@ -425,7 +427,19 @@ fun PlayerDetailScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface),
         )
-        if (!vividMode && ambientGlow && vividPalette.isNotEmpty()) {
+        val hyperBg = ambientGlow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (hyperBg) {
+            // HyperOS 风格 AGSL 流光（Android 13+，颜色取自封面取色板）；低版本走下方 FluidGlow 回退
+            HyperOsBackground(
+                coverUri = song.coverUri,
+                seedColor = Color(song.coverSeedColor),
+                embeddedArtUri = (song.location as? MediaLocation.Local)?.uri,
+                paused = !state.isPlaying,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha((1f - ((lyricPhase - 0.3f) / 0.4f)).coerceIn(0f, 1f)),
+            )
+        } else if (!vividMode && ambientGlow && vividPalette.isNotEmpty()) {
             FluidGlowBackground(
                 palette = vividPalette,
                 enabled = true,
