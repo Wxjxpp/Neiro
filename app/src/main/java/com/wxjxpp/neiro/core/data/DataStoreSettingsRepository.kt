@@ -50,14 +50,8 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val EqualizerGains = stringPreferencesKey("eq_gains_json")
         /** Expr：用户自定义 EQ 预设（JSON 数组 [{name,gains}]）。 */
         val EqCustomPresets = stringPreferencesKey("eq_custom_presets")
-        val LyricsAlign = stringPreferencesKey("lyrics_align")
-        val LabSpringLyrics = booleanPreferencesKey("lab_spring_lyrics")
-
         /** 顶栏毛玻璃模糊（可选）。 */
         val TopBarBlur = booleanPreferencesKey("top_bar_blur")
-
-        /** 顶栏模糊模式：gradient / mask。 */
-        val TopBarBlurMode = stringPreferencesKey("top_bar_blur_mode")
         val LyricsFontScale = floatPreferencesKey("lyrics_font_scale")
         val LyricsGapScale = floatPreferencesKey("lyrics_gap_scale")
         val PureModeDefault = booleanPreferencesKey("pure_mode_default")
@@ -348,32 +342,12 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         store.edit { it[Keys.EqCustomPresets] = json }
     }
 
-    /** 歌词对齐方式：start / center / end。默认居中。 */
-    fun observeLyricsAlign(): Flow<String> =
-        store.data.map { it[Keys.LyricsAlign] ?: "center" }
-    suspend fun setLyricsAlign(align: String) {
-        store.edit { it[Keys.LyricsAlign] = align }
-    }
-
-    /** [实验室] 歌词弹簧动效。默认关。 */
-    fun observeLabSpringLyrics(): Flow<Boolean> =
-        store.data.map { it[Keys.LabSpringLyrics] ?: false }
-    suspend fun setLabSpringLyrics(enabled: Boolean) {
-        store.edit { it[Keys.LabSpringLyrics] = enabled }
-    }
     /** 顶栏毛玻璃模糊（可选功能）。默认开。 */
     fun observeTopBarBlur(): Flow<Boolean> =
         store.data.map { it[Keys.TopBarBlur] ?: true }
     suspend fun setTopBarBlur(enabled: Boolean) {
         store.edit { it[Keys.TopBarBlur] = enabled }
     }
-    /** 顶栏模糊模式：gradient / mask。默认渐变。 */
-    fun observeTopBarBlurMode(): Flow<String> =
-        store.data.map { it[Keys.TopBarBlurMode] ?: "gradient" }
-    suspend fun setTopBarBlurMode(mode: String) {
-        store.edit { it[Keys.TopBarBlurMode] = mode }
-    }
-
 
     /** 歌词字号缩放（0.7~1.6）。 */
     fun observeLyricsFontScale(): Flow<Float> =
