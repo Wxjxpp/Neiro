@@ -328,7 +328,7 @@ fun AlbumBlurBackground(
                         scaleY = 1.35f
                         if (Build.VERSION.SDK_INT >= 31) {
                             renderEffect = android.graphics.RenderEffect.createBlurEffect(
-                                82f, 82f, android.graphics.Shader.TileMode.CLAMP,
+                                128f, 128f, android.graphics.Shader.TileMode.CLAMP,
                             ).asComposeRenderEffect()
                         }
                     },
