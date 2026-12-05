@@ -88,15 +88,17 @@ internal object CoverPalette {
         val sinSum = FloatArray(BINS)
         var grayCount = 0f
         var grayV = 0f
+        var visibleCount = 0f
         val hsv = FloatArray(3)
 
         for (p in px) {
             if (AColor.alpha(p) < 128) continue
+            visibleCount += 1f
             AColor.colorToHSV(p, hsv)
             val s = hsv[1]
             val v = hsv[2]
-            if (v < 0.12f) continue // 近黑：不贡献颜色
-            if (s < 0.15f) {
+            if (s < 0.15f || v < 0.12f) {
+                // 近黑/白/灰都属于中性色；不能因 JPEG 的轻微色度噪声注入色相。
                 grayCount += 1f
                 grayV += v
                 continue
@@ -132,8 +134,9 @@ internal object CoverPalette {
         }
 
         val result = ArrayList<Int>(4)
-        if (chosen.isEmpty()) {
-            // 灰度封面：按平均亮度生成一组中性灰，仍保留流动感
+        val mostlyNeutral = visibleCount == 0f || grayCount >= visibleCount * 0.82f
+        if (chosen.isEmpty() || mostlyNeutral) {
+            // 灰度及以中性色为主的封面：即使少量像素带彩度，也保持中性灰。
             val g = if (grayCount > 0f) grayV / grayCount else 0.5f
             val ramp = floatArrayOf(g, (g * 0.8f + 0.1f).coerceIn(0f, 1f), (g * 0.6f + 0.25f).coerceIn(0f, 1f), (g * 0.9f + 0.05f).coerceIn(0f, 1f))
             ramp.forEach { result += AColor.HSVToColor(floatArrayOf(0f, 0f, it)) }
