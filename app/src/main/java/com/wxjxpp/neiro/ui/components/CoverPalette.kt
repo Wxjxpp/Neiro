@@ -47,10 +47,24 @@ internal object CoverPalette {
     }
 
     private fun readEmbeddedArt(context: Context, uri: String): Bitmap? {
-        val retriever = MediaMetadataRetriever()
+        // 优先按图片类型取"专辑封面"：文件里同时有封面和歌手图时，
+        // 系统读取器只返回其中一张，很容易把歌手图当封面。
+        val pictures = com.wxjxpp.neiro.core.scanner.EmbeddedPictures.read(context, uri)
+        val bytes = if (pictures.isNotEmpty()) {
+            com.wxjxpp.neiro.core.scanner.EmbeddedPictures.albumCover(pictures)?.data
+        } else {
+            // 解析不了的格式（如 M4A）退回系统读取器
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(uri))
+                retriever.embeddedPicture
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        } ?: return null
         return try {
-            retriever.setDataSource(context, Uri.parse(uri))
-            val bytes = retriever.embeddedPicture ?: return null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1
@@ -61,8 +75,6 @@ internal object CoverPalette {
             )
         } catch (_: Exception) {
             null
-        } finally {
-            runCatching { retriever.release() }
         }
     }
 

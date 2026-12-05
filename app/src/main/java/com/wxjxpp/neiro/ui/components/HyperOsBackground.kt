@@ -40,6 +40,8 @@ import kotlin.math.sqrt
  * @param embeddedArtUri 本地歌曲文件地址；coverUri 加载失败时读取文件内嵌封面
  * @param seedColor      封面还没加载出来 / 没有封面时使用的种子色
  * @param paused         true 时冻结动画（暂停播放时省电），颜色过渡仍会走完
+ * @param onPalette      封面主色（ARGB，按显著度排序）解析完成时回调；供上层让按钮等
+ *                       控件取"与背景同色系"的颜色，避免各算一套配色
  */
 @Composable
 fun HyperOsBackground(
@@ -48,9 +50,10 @@ fun HyperOsBackground(
     modifier: Modifier = Modifier,
     embeddedArtUri: String? = null,
     paused: Boolean = false,
+    onPalette: ((List<Int>) -> Unit)? = null,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    HyperOsBackgroundImpl(coverUri, seedColor, modifier, embeddedArtUri, paused)
+    HyperOsBackgroundImpl(coverUri, seedColor, modifier, embeddedArtUri, paused, onPalette)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -61,6 +64,7 @@ private fun HyperOsBackgroundImpl(
     modifier: Modifier,
     embeddedArtUri: String?,
     paused: Boolean,
+    onPalette: ((List<Int>) -> Unit)?,
 ) {
     val context = LocalContext.current
     val surface = MaterialTheme.colorScheme.background
@@ -74,6 +78,10 @@ private fun HyperOsBackgroundImpl(
             CoverPalette.loadBitmap(context, coverUri, embeddedArtUri)
                 ?.let { runCatching { CoverPalette.extract(it) }.getOrNull() }
         }
+    }
+    // 主色解析完成后通知上层（按钮等控件据此取"与背景同色系"的颜色）
+    LaunchedEffect(palette) {
+        palette?.let { onPalette?.invoke(it) }
     }
     val targetColors = remember(palette, dark, seedColor, coverUri, embeddedArtUri) {
         val fallback = if (coverUri.isNullOrBlank() && embeddedArtUri.isNullOrBlank()) {

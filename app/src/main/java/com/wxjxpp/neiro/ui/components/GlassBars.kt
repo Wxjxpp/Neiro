@@ -18,12 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -51,103 +47,6 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-// ============================================================================
-// 顶栏模糊（可选功能）：对附加组件自身内容整体模糊，并以 endY 为界向下渐变
-// 擦除，消除底部硬边。渐变模糊 / 遮罩模糊双模式由 [TopBarBlurMode] 提供。
-//
-// 结构铁律（用户指定）：graphicsLayer 必须放在 drawWithContent 外层——
-// 渲染管线先执行内层 drawWithContent（含遮罩/渐隐），再由外层 graphicsLayer
-// 统一模糊；顺序颠倒会把遮罩硬边一起糊掉或让遮罩失效。
-// ============================================================================
-
-/** 顶栏模糊底部过渡模式。 */
-enum class TopBarBlurMode {
-    /** 渐变模糊：endY 之后线性渐变到全透明。 */
-    Gradient,
-
-    /** 遮罩模糊：endY 后先保持一段实心区，再快速渐隐（阶梯遮罩）。 */
-    Mask,
-}
-
-/**
- * 顶栏毛玻璃修饰符。
- *
- * @param enabled 功能开关（设置页可控，默认关）。
- * @param mode 渐变模糊 / 遮罩模糊。
- * @param endYFraction 过渡终点 Y 占自身高度的比例；设为 0.6f 时底部 40% 区域渐变透明。
- * @param radius 模糊半径 px（API≥31 RenderEffect；API<31 降级 BlurMaskFilter，性能稍差）。
- */
-fun Modifier.topBarBlur(
-    enabled: Boolean,
-    mode: TopBarBlurMode = TopBarBlurMode.Gradient,
-    endYFraction: Float = 0.6f,
-    radius: Float = 24f,
-): Modifier = composed {
-    if (!enabled) return@composed Modifier
-    val useRenderEffect = Build.VERSION.SDK_INT >= 31
-    // 外层：统一高斯模糊（管线后置执行，保证先内容/遮罩、后整体模糊）
-    val outer = if (useRenderEffect) {
-        Modifier.graphicsLayer {
-            renderEffect = android.graphics.RenderEffect
-                .createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
-        }
-    } else {
-        Modifier
-    }
-    // 内层：隔离图层中绘制内容 → DST_IN 渐隐擦掉底部硬边
-    val inner = Modifier.drawWithContent {
-        drawIntoCanvas { canvas ->
-            // 走底层画布：saveLayer/restoreToCount 语义最明确，类型全部显式
-            val nc = canvas.nativeCanvas
-            val w = size.width
-            val h = size.height
-            // API<31：BlurMaskFilter 挂在 saveLayer 的 paint 上，restore 时整层模糊
-            val canvasBlurRadius = if (!useRenderEffect) radius else null
-            val pad = canvasBlurRadius?.times(3f) ?: 0f
-            val layerPaint = android.graphics.Paint()
-            layerPaint.maskFilter = canvasBlurRadius?.let {
-                android.graphics.BlurMaskFilter(it, android.graphics.BlurMaskFilter.Blur.NORMAL)
-            }
-            val sc = nc.saveLayer(
-                android.graphics.RectF(-pad, -pad, w + pad, h + pad),
-                layerPaint,
-            )
-            drawContent()
-            val fadeTop = h * endYFraction
-            if (fadeTop < h) {
-                nc.drawRect(
-                    android.graphics.RectF(0f, fadeTop, w, h),
-                    fadeMaskPaint(mode, fadeTop, h),
-                )
-            }
-            nc.restoreToCount(sc)
-        }
-    }
-    inner.then(outer)
-}
-
-/** 底部渐隐遮罩笔刷：Gradient 线性渐隐 / Mask 阶梯式先实心后快速渐隐。 */
-private fun fadeMaskPaint(mode: TopBarBlurMode, fadeTop: Float, height: Float): android.graphics.Paint {
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    p.shader = android.graphics.LinearGradient(
-        0f, fadeTop, 0f, height,
-        intArrayOf(
-            android.graphics.Color.BLACK,
-            android.graphics.Color.BLACK,
-            android.graphics.Color.TRANSPARENT,
-        ),
-        floatArrayOf(
-            0f,
-            if (mode == TopBarBlurMode.Mask) 0.55f else 0.12f,
-            1f,
-        ),
-        android.graphics.Shader.TileMode.CLAMP,
-    )
-    p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-    return p
-}
 
 // ============================================================================
 // FluidBackground：Apple Music 风格流体渐变动态背景。
@@ -260,24 +159,47 @@ fun Modifier.captureTo(layer: GraphicsLayer): Modifier =
     }
 
 /**
- * 顶栏毛玻璃表面：[enabled] 时重放 [captured] 录制的整幅画面——
- * 顶栏层与内容层处于同一坐标系，原位重放即为"顶栏背后滚过的真实内容"，
- * 再施加整体高斯模糊 + surface 蒙版保证可读性 + 底缘渐隐软衔接；
- * 未启用或 API<31 时回退为不透明 surface 实底。
+ * 顶栏毛玻璃表面：[enabled] 时原位重放 [captured] 录制的列表画面并整体高斯模糊，
+ * 叠一层半透明 surface 保证顶栏文字可读，底缘再做渐隐软衔接；
+ * 未启用或 API<31（无 RenderEffect）时回退为不透明 surface 实底，内容不会穿帮。
  */
 @Composable
 fun GlassBarSurface(
     captured: GraphicsLayer?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    hazeState: HazeState? = null,
     content: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val blurPx = with(density) { 22.dp.toPx() }
+    val canBlur = enabled && captured != null && Build.VERSION.SDK_INT >= 31
     Box(modifier.fillMaxWidth()) {
-        // 顶栏主体始终保持清晰。模糊只允许出现在底部窄带，避免搜索框、图标和文字被处理。
-        content()
-        if (enabled) {
+        if (canBlur) {
+            // 背景：重放列表画面（原位，顶栏与列表同坐标系）+ RenderEffect 模糊 + 可读性蒙版
+            val layer = captured
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        renderEffect = android.graphics.RenderEffect
+                            .createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
+                            .asComposeRenderEffect()
+                    }
+                    .drawBehind {
+                        if (layer != null) drawLayer(layer)
+                        drawRect(cs.surface.copy(alpha = 0.55f))
+                    },
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(cs.surface),
+            )
+        }
+        if (canBlur) {
+            // 底缘渐隐带：模糊区与下方清晰内容软衔接，消除硬边（画在顶栏内容之下，不遮挡图标文字）
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -292,6 +214,8 @@ fun GlassBarSurface(
                     ),
             )
         }
+        // 顶栏主体始终保持清晰。模糊只作用在背景层，避免搜索框、图标和文字被处理。
+        content()
     }
 }
 @Composable
