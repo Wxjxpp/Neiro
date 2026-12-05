@@ -100,14 +100,6 @@ data class ShellUiState(
     val eqCustomPresetsJson: String = "[]",
     /** 顶栏模糊总开关（默认开启）。 */
     val topBarBlurEnabled: Boolean = true,
-    /** 顶栏模糊模式：gradient / mask。 */
-    val topBarBlurMode: String = "gradient",
-
-    /** 歌词对齐：start / center / end。 */
-    val lyricsAlign: String = "center",
-
-    /** [实验室] 歌词弹簧动效。 */
-    val labSpringLyrics: Boolean = false,
 
     /** 歌词字号缩放。 */
     val lyricsFontScale: Float = 1f,
@@ -296,15 +288,6 @@ class AppViewModel(
             .launchIn(viewModelScope)
         container.appSettings.observeTopBarBlur()
             .onEach { enabled -> _uiState.update { it.copy(topBarBlurEnabled = enabled) } }
-            .launchIn(viewModelScope)
-        container.appSettings.observeTopBarBlurMode()
-            .onEach { mode -> _uiState.update { it.copy(topBarBlurMode = mode) } }
-            .launchIn(viewModelScope)
-        container.appSettings.observeLyricsAlign()
-            .onEach { align -> _uiState.update { it.copy(lyricsAlign = align) } }
-            .launchIn(viewModelScope)
-        container.appSettings.observeLabSpringLyrics()
-            .onEach { enabled -> _uiState.update { it.copy(labSpringLyrics = enabled) } }
             .launchIn(viewModelScope)
         container.appSettings.observeLyricsFontScale()
             .onEach { scale -> _uiState.update { it.copy(lyricsFontScale = scale) } }
@@ -685,17 +668,6 @@ class AppViewModel(
     data class EqPresetItem(val name: String, val gains: List<Float>)
     fun setTopBarBlur(enabled: Boolean) {
         viewModelScope.launch { container.appSettings.setTopBarBlur(enabled) }
-    }
-    fun setTopBarBlurMode(mode: String) {
-        viewModelScope.launch { container.appSettings.setTopBarBlurMode(mode) }
-    }
-
-    fun setLyricsAlign(align: String) {
-        viewModelScope.launch { container.appSettings.setLyricsAlign(align) }
-    }
-
-    fun setLabSpringLyrics(enabled: Boolean) {
-        viewModelScope.launch { container.appSettings.setLabSpringLyrics(enabled) }
     }
 
     fun setLyricsFontScale(scale: Float) {
