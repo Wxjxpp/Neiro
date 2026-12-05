@@ -47,12 +47,22 @@ object EmbeddedPictures {
     }
 
     /** 专辑封面：按 [COVER_PRIORITY] 取第一张；只有人物类图片时返回 null（不当封面）。 */
-    fun albumCover(pictures: List<EmbeddedPicture>): EmbeddedPicture? =
-        COVER_PRIORITY.firstNotNullOfOrNull { type -> pictures.firstOrNull { it.type == type } }
+    fun albumCover(pictures: List<EmbeddedPicture>): EmbeddedPicture? {
+        for (type in COVER_PRIORITY) {
+            val hit = pictures.firstOrNull { it.type == type }
+            if (hit != null) return hit
+        }
+        return null
+    }
 
     /** 歌手图：按 [ARTIST_TYPES] 取第一张。 */
-    fun artistPicture(pictures: List<EmbeddedPicture>): EmbeddedPicture? =
-        ARTIST_TYPES.firstNotNullOfOrNull { type -> pictures.firstOrNull { it.type == type } }
+    fun artistPicture(pictures: List<EmbeddedPicture>): EmbeddedPicture? {
+        for (type in ARTIST_TYPES) {
+            val hit = pictures.firstOrNull { it.type == type }
+            if (hit != null) return hit
+        }
+        return null
+    }
 
     // ------------------------------------------------------------------
     // 读取入口
