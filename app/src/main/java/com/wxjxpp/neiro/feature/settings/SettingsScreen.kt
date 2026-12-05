@@ -57,29 +57,22 @@ fun SettingsScreen(
     showTranslation: Boolean,
     replayGainEnabled: Boolean = false,
     shuffleMode: ShuffleMode,
-    neteaseCookie: String = "",
     lyricsOffsetMs: Long = 0L,
     pauseOnHeadphoneDisconnect: Boolean = true,
     pauseOnAudioFocusLoss: Boolean = true,
     topBarBlurEnabled: Boolean = true,
-    topBarBlurModeStr: String = "gradient",
     ambientGlow: Boolean = true,
     onFloatingPlayerBarChange: (Boolean) -> Unit,
     onShowTranslationChange: (Boolean) -> Unit,
     onReplayGainChange: (Boolean) -> Unit = {},
     onShuffleModeChange: (ShuffleMode) -> Unit,
-    onNeteaseCookieChange: (String) -> Unit = {},
     onLyricsOffsetChange: (Long) -> Unit = {},
     onPauseOnHeadphoneDisconnectChange: (Boolean) -> Unit = {},
     onPauseOnAudioFocusLossChange: (Boolean) -> Unit = {},
     onTopBarBlurEnabledChange: (Boolean) -> Unit = {},
-    onTopBarBlurModeChange: (String) -> Unit = {},
     onAmbientGlowChange: (Boolean) -> Unit = {},
-    lyricsAlign: String = "center",
     lyricsFontScale: Float = 1f,
     lyricsGapScale: Float = 1f,
-    labSpringLyrics: Boolean = false,
-    onLyricsAlignChange: (String) -> Unit = {},
     onLyricsFontScaleChange: (Float) -> Unit = {},
     onLyricsGapScaleChange: (Float) -> Unit = {},
     pureModeDefault: Boolean = false,
@@ -100,7 +93,6 @@ fun SettingsScreen(
     onAppFontScaleChange: (Float) -> Unit = {},
     appFontFamily: String = "default",
     onAppFontFamilyChange: (String) -> Unit = {},
-    onLabSpringLyricsChange: (Boolean) -> Unit = {},
     downloadDirUri: String = "",
     downloadEmbedCover: Boolean = true,
     downloadEmbedLyrics: Boolean = true,
@@ -181,19 +173,6 @@ fun SettingsScreen(
                         onValueChangeFinished = { onLyricsOffsetChange(offsetValue.toLong()) },
                         valueRange = -5000f..5000f,
                     )
-                    Text(
-                        text = "对齐方式",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(top = AppTheme.dimens.spaceMd, bottom = AppTheme.dimens.spaceXs),
-                    )
-                    val alignOptions = remember { listOf("start" to "左", "center" to "中", "end" to "右") }
-                    ConnectedChoiceGroup(
-                        options = alignOptions.map { it.second },
-                        selectedIndex = alignOptions.indexOfFirst { it.first == lyricsAlign }.coerceAtLeast(0),
-                        onSelect = { index -> onLyricsAlignChange(alignOptions[index].first) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
                     var fontValue by remember(lyricsFontScale) { mutableStateOf(lyricsFontScale) }
                     Text(
                         text = "歌词字号：%.0f%%".format(fontValue * 100),
@@ -432,32 +411,11 @@ fun SettingsScreen(
                     HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
                     SwitchRow(
                         title = "顶栏毛玻璃",
-                        subtitle = "播放页顶栏对下方内容做模糊衔接（可选，默认关）",
+                        subtitle = "本地歌曲页顶栏对下方滚动内容做实时模糊衔接",
                         checked = topBarBlurEnabled,
                         onCheckedChange = onTopBarBlurEnabledChange,
                     )
-                    if (topBarBlurEnabled) {
-                        Text(
-                            text = "模糊模式",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(bottom = AppTheme.dimens.spaceXs),
-                        )
-                        ConnectedChoiceGroup(
-                            options = listOf("渐变模糊", "遮罩模糊"),
-                            selectedIndex = if (topBarBlurModeStr == "mask") 1 else 0,
-                            onSelect = { index ->
-                                onTopBarBlurModeChange(if (index == 1) "mask" else "gradient")
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                     HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
-                    SwitchRow(
-                        title = "歌词弹簧动效",
-                        subtitle = "切句与翻译切换时使用带回弹的弹簧动画，更加灵动",
-                        checked = labSpringLyrics,
-                        onCheckedChange = onLabSpringLyricsChange,
-                    )
                     SwitchRow(
                         title = "纯净模式默认开启",
                         subtitle = "进入播放页时直接隐藏辅助控件（长按播放键也可临时开启）",
@@ -593,16 +551,6 @@ private fun SubsectionEntry(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
         ),
         modifier = entryModifier.clickable(onClick = onClick),
-    )
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = AppTheme.dimens.spaceLg, bottom = AppTheme.dimens.spaceXs),
     )
 }
 
