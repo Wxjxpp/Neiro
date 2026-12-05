@@ -75,8 +75,14 @@ private fun HyperOsBackgroundImpl(
                 ?.let { runCatching { CoverPalette.extract(it) }.getOrNull() }
         }
     }
-    val targetColors = remember(palette, dark, seedColor) {
-        CoverPalette.stageColors(palette ?: CoverPalette.fromSeed(seedColor.toArgb()), dark)
+    val targetColors = remember(palette, dark, seedColor, coverUri, embeddedArtUri) {
+        val fallback = if (coverUri.isNullOrBlank() && embeddedArtUri.isNullOrBlank()) {
+            CoverPalette.fromSeed(seedColor.toArgb())
+        } else {
+            // 封面加载期间不展示由 ID 散列得到的随机彩色，避免白封面前先闪出蓝色。
+            listOf(0xFFF4F4F4.toInt(), 0xFFDADADA.toInt(), 0xFFBDBDBD.toInt(), 0xFFE8E8E8.toInt())
+        }
+        CoverPalette.stageColors(palette ?: fallback, dark)
     }
 
     val shader = remember { RuntimeShader(HYPEROS_OS3_AGSL) }
