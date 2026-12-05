@@ -392,6 +392,21 @@ class AppViewModel(
         playbackState
             .onEach { state -> onSongChanged(state.current) }
             .launchIn(viewModelScope)
+        // 系统媒体通知 / 控制中心 / 锁屏歌词：把当前歌词行推给播放器的会话。
+        // 位置每 250ms 更新一次，只在“当前行文本变化”时才真正推送。
+        // 注意：歌词在切歌瞬间会被清空（见 onSongChanged），所以不会把上一首的歌词带到新歌上。
+        combine(playbackState, _uiState.map { it.lyrics }.distinctUntilChanged()) { state, lyrics ->
+            if (lyrics.isEmpty || state.current == null) {
+                null
+            } else {
+                // 与歌词页同一套时间基准：行起点 − LRC 整体偏移（见 LyricsToSyncedLyrics）
+                val line = lyrics.lines.lastOrNull { it.startMs - lyrics.offsetMs <= state.positionMs }
+                line?.text?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        }
+            .distinctUntilChanged()
+            .onEach { line -> container.playerController.setMediaLyricLine(line) }
+            .launchIn(viewModelScope)
         // 最近播放与收藏夹：启动即加载
         launchRecentLoad()
         loadFavorites()

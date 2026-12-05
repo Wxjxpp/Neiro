@@ -78,7 +78,13 @@ class Media3PlayerController(
      */
     fun ensureMediaSession() {
         onPlayer { p ->
-            PlaybackSessionHolder.getOrCreate(context, p)
+            // 会话里挂的是包装播放器：上一首 / 下一首走应用自己的队列（ExoPlayer 里只有单曲）
+            val wrapper = sessionPlayer ?: NotificationSessionPlayer(
+                player = p,
+                onNext = { next() },
+                onPrevious = { previous() },
+            ).also { created -> sessionPlayer = created }
+            PlaybackSessionHolder.getOrCreate(context, wrapper)
         }
         runCatching {
             val intent = Intent(context, PlaybackService::class.java)
@@ -94,6 +100,21 @@ class Media3PlayerController(
             context.sendBroadcast(Intent(PlaybackService.ACTION_PLAYER_READY))
         }.onFailure {
             Log.w("Media3PlayerController", "启动播放前台服务失败", it)
+        }
+    }
+
+    /** 对外（MediaSession）的包装播放器；首次建会话时创建。 */
+    private var sessionPlayer: NotificationSessionPlayer? = null
+
+    /**
+     * 把当前歌词行显示到系统媒体通知 / 控制中心 / 锁屏（替换歌手栏）。
+     * null 或空白 = 还原为歌手。
+     */
+    override fun setMediaLyricLine(line: String?) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sessionPlayer?.setLyricLine(line)
+        } else {
+            scope.launch(Dispatchers.Main.immediate) { sessionPlayer?.setLyricLine(line) }
         }
     }
 
@@ -539,6 +560,9 @@ class Media3PlayerController(
     }
 
     private fun playUri(song: Song, uri: String, playWhenReady: Boolean, startAtMs: Long = 0L) {
+        // 所有播放路径（setQueue / 上一首 / 下一首 / 自动切歌）都经过这里；
+        // 以前只有 play(song) 会建会话，从列表播放时系统通知根本没有会话
+        ensureMediaSession()
         val item = MediaItem.Builder()
             .setUri(Uri.parse(uri))
             .setMediaId(song.id)
@@ -547,6 +571,8 @@ class Media3PlayerController(
                     .setTitle(song.title)
                     .setArtist(song.artistName)
                     .setAlbumTitle(song.albumTitle)
+                    // 时长兜底：部分流媒体拿不到时长时，系统控件仍能显示并允许拖动进度条
+                    .apply { if (song.durationMs > 0L) setDurationMs(song.durationMs) }
                     .apply { song.coverUri?.let { setArtworkUri(Uri.parse(it)) } }
                     .build()
             )

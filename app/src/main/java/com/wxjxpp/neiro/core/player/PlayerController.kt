@@ -68,6 +68,12 @@ interface PlayerController {
     /** 插入到当前歌曲之后（"下一首播放"）。 */
     fun playNext(songs: List<Song>)
 
+    /**
+     * 把当前歌词行显示到系统媒体通知 / 控制中心 / 锁屏。null = 无歌词。
+     * 默认空实现（非 Media3 控制器无系统通知）。
+     */
+    fun setMediaLyricLine(line: String?) {}
+
     fun removeFromQueue(songId: String)
     fun clearQueue()
     fun release()

@@ -1,8 +1,12 @@
 package com.wxjxpp.neiro.core.player
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import com.wxjxpp.neiro.MainActivity
 
 /**
  * 进程级共享 MediaSession。
@@ -10,6 +14,7 @@ import androidx.media3.session.MediaSession
  * App 内的 [Media3PlayerController] 与系统侧的 [PlaybackService] 通过这里
  * 共享同一个会话实例，保证通知栏/锁屏控制的就是应用内正在用的那个播放器。
  */
+@UnstableApi
 object PlaybackSessionHolder {
 
     @Volatile
@@ -26,7 +31,19 @@ object PlaybackSessionHolder {
         synchronized(this) {
             session?.takeIf { it.player == player }?.let { return it }
             runCatching { session?.release() }
-            MediaSession.Builder(context, player)
+            val app = context.applicationContext
+            // 点通知本体 / 控制中心卡片 → 回到应用
+            val openApp = PendingIntent.getActivity(
+                app,
+                0,
+                Intent(app, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            MediaSession.Builder(app, player)
+                // 封面走应用自己的 Coil，保证界面能显示的封面通知也能显示
+                .setBitmapLoader(CoilBitmapLoader(app))
+                .setSessionActivity(openApp)
                 .build()
                 .also { session = it }
         }
