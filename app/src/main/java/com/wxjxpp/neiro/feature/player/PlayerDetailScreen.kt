@@ -949,7 +949,7 @@ private fun PlayerTransportRow(
     state: PlaybackState,
     pureMode: Boolean,
     isDarkTheme: Boolean,
-    canvasLum: Float,
+    canvasLum: Double,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
