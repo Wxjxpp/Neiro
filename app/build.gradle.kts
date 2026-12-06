@@ -14,8 +14,8 @@ android {
         applicationId = "com.wxjxpp.neiro"
         minSdk = 24
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.0.2"
+        versionCode = 26
+        versionName = "1.0.8"
     }
 
     buildTypes {
