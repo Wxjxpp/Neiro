@@ -160,8 +160,8 @@ fun Modifier.captureTo(layer: GraphicsLayer): Modifier =
 
 /**
  * 顶栏毛玻璃表面：[enabled] 时原位重放 [captured] 录制的列表画面并整体高斯模糊，
- * 叠一层半透明 surface 保证顶栏文字可读，底缘再做渐隐软衔接；
- * 未启用或 API<31（无 RenderEffect）时回退为不透明 surface 实底，内容不会穿帮。
+ * 叠一层很淡的 surface 保证顶栏文字可读，模糊层在底缘向下渐隐（不叠白边），
+ * 与下方清晰内容软衔接；未启用或 API<31（无 RenderEffect）时回退为不透明 surface 实底。
  */
 @Composable
 fun GlassBarSurface(
@@ -172,11 +172,12 @@ fun GlassBarSurface(
 ) {
     val cs = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val blurPx = with(density) { 22.dp.toPx() }
+    val blurPx = with(density) { 30.dp.toPx() }
+    val fadePx = with(density) { 24.dp.toPx() }
     val canBlur = enabled && captured != null && Build.VERSION.SDK_INT >= 31
     Box(modifier.fillMaxWidth()) {
         if (canBlur) {
-            // 背景：重放列表画面（原位，顶栏与列表同坐标系）+ RenderEffect 模糊 + 可读性蒙版
+            // 背景：重放列表画面（原位，顶栏与列表同坐标系）+ RenderEffect 模糊 + 淡蒙版
             val layer = captured
             Box(
                 modifier = Modifier
@@ -187,8 +188,30 @@ fun GlassBarSurface(
                             .asComposeRenderEffect()
                     }
                     .drawBehind {
-                        if (layer != null) drawLayer(layer)
-                        drawRect(cs.surface.copy(alpha = 0.55f))
+                        if (layer == null) return@drawBehind
+                        drawIntoCanvas { canvas ->
+                            val nc = canvas.nativeCanvas
+                            val w = size.width
+                            val h = size.height
+                            val sc = nc.saveLayer(null, null)
+                            drawLayer(layer)
+                            // 可读性蒙版：只做很淡的一层，避免顶栏发白
+                            drawRect(cs.surface.copy(alpha = 0.32f))
+                            // 底缘向下渐隐：模糊层整体淡出，不留硬边，也不叠白色带
+                            val fadeTop = (h - fadePx).coerceAtLeast(0f)
+                            val mask = android.graphics.Paint()
+                            mask.shader = android.graphics.LinearGradient(
+                                0f, fadeTop, 0f, h,
+                                intArrayOf(android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT),
+                                floatArrayOf(0f, 1f),
+                                android.graphics.Shader.TileMode.CLAMP,
+                            )
+                            mask.xfermode = android.graphics.PorterDuffXfermode(
+                                android.graphics.PorterDuff.Mode.DST_IN,
+                            )
+                            nc.drawRect(android.graphics.RectF(0f, fadeTop, w, h), mask)
+                            nc.restoreToCount(sc)
+                        }
                     },
             )
         } else {
@@ -196,22 +219,6 @@ fun GlassBarSurface(
                 modifier = Modifier
                     .matchParentSize()
                     .background(cs.surface),
-            )
-        }
-        if (canBlur) {
-            // 底缘渐隐带：模糊区与下方清晰内容软衔接，消除硬边（画在顶栏内容之下，不遮挡图标文字）
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.35f to cs.surface.copy(alpha = 0.18f),
-                            1f to cs.surface.copy(alpha = 0.82f),
-                        ),
-                    ),
             )
         }
         // 顶栏主体始终保持清晰。模糊只作用在背景层，避免搜索框、图标和文字被处理。
