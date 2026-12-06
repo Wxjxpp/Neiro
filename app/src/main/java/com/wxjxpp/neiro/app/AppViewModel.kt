@@ -42,6 +42,8 @@ data class ShellUiState(
     val playlists: List<Playlist> = emptyList(),
     val isRefreshing: Boolean = false,
     val floatingPlayerBar: Boolean = true,
+    /** 隐藏状态栏（全屏沉浸）。 */
+    val hideStatusBar: Boolean = false,
     val downloadDirUri: String = "",
     val downloadEmbedCover: Boolean = true,
     val downloadEmbedLyrics: Boolean = true,
@@ -188,6 +190,9 @@ class AppViewModel(
 
         container.settingsRepository.observeFloatingPlayerBar()
             .onEach { enabled -> _uiState.update { it.copy(floatingPlayerBar = enabled) } }
+            .launchIn(viewModelScope)
+        container.appSettings.observeHideStatusBar()
+            .onEach { enabled -> _uiState.update { it.copy(hideStatusBar = enabled) } }
             .launchIn(viewModelScope)
         container.appSettings.observeDownloadDirUri()
             .onEach { uri -> _uiState.update { it.copy(downloadDirUri = uri) } }
@@ -491,6 +496,11 @@ class AppViewModel(
 
     fun setFloatingPlayerBar(enabled: Boolean) {
         viewModelScope.launch { container.settingsRepository.setFloatingPlayerBar(enabled) }
+    }
+
+    /** 隐藏状态栏（全屏沉浸）。 */
+    fun setHideStatusBar(enabled: Boolean) {
+        viewModelScope.launch { container.appSettings.setHideStatusBar(enabled) }
     }
     /** 下载目录（SAF tree URI）；空串恢复默认公共目录 */
     fun setDownloadDir(uri: String?) {

@@ -753,6 +753,7 @@ private fun RouteContent(
 
                 Destination.Settings.route -> SettingsScreen(
                     floatingPlayerBar = uiState.floatingPlayerBar,
+                    hideStatusBar = uiState.hideStatusBar,
                     showTranslation = uiState.showTranslation,
                     replayGainEnabled = uiState.replayGainEnabled,
                     shuffleMode = uiState.shuffleMode,
@@ -762,6 +763,7 @@ private fun RouteContent(
                     topBarBlurEnabled = uiState.topBarBlurEnabled,
                     ambientGlow = uiState.ambientGlow,
                     onFloatingPlayerBarChange = viewModel::setFloatingPlayerBar,
+                    onHideStatusBarChange = viewModel::setHideStatusBar,
                     onShowTranslationChange = viewModel::setShowTranslation,
                     onReplayGainChange = viewModel::setReplayGainEnabled,
                     onShuffleModeChange = viewModel::setShuffleMode,
