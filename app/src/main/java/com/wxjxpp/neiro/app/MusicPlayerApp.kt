@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.DrawerValue
@@ -266,7 +266,8 @@ fun MusicPlayerApp(container: AppContainer) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(WindowInsets.statusBars.asPaddingValues())
+                    // 隐藏状态栏时仍按“有状态栏”的高度留出顶部安全区，避免内容顶到挖孔/摄像头
+                    .padding(WindowInsets.statusBarsIgnoringVisibility.asPaddingValues())
                     .graphicsLayer {
                         scaleX = depthScale
                         scaleY = depthScale
@@ -475,7 +476,7 @@ private fun ErrorBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val statusBar = WindowInsets.statusBars.asPaddingValues()
+    val statusBar = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues()
     androidx.compose.animation.AnimatedVisibility(
         visible = message != null,
         enter = slideInVertically(tween(260)) { -it } + fadeIn(tween(260)),
