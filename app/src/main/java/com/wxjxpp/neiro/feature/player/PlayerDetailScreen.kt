@@ -410,7 +410,9 @@ fun PlayerDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(horizontal = dimens.spaceXl),
+                        .padding(horizontal = dimens.spaceXl)
+                        // 横屏高度有限：底部留出安全边距，播放控件不再贴底
+                        .padding(bottom = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // 封面按左栏剩余空间取正方形最大值，不再用固定扣减把封面压小
@@ -463,7 +465,8 @@ fun PlayerDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(end = dimens.spaceXl),
+                        .padding(end = dimens.spaceXl)
+                        .padding(bottom = 24.dp),
                 ) {
                     Column(
                         modifier = Modifier
@@ -498,6 +501,9 @@ fun PlayerDetailScreen(
                             lyricsOffsetMs = lyricsOffsetMs,
                             lyricsFontScale = lyricsFontScale,
                             lyricsGapScale = lyricsGapScale,
+                            // 横屏歌词区高度只有两百多 dp：聚焦行不能再按竖屏的 150dp 下移，
+                            // 否则当前句几乎贴到功能区，改成靠上居中
+                            focusOffset = 56.dp,
                             onSeekTo = onSeekTo,
                             onMatchLyrics = onMatchLyrics,
                         )
@@ -1220,6 +1226,7 @@ private fun LyricsArea(
     lyricsOffsetMs: Long,
     lyricsFontScale: Float,
     lyricsGapScale: Float,
+    focusOffset: Dp = 150.dp,
     onSeekTo: (Long) -> Unit,
     onMatchLyrics: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1250,6 +1257,7 @@ private fun LyricsArea(
             offsetMs = lyricsOffsetMs,
             fontScale = lyricsFontScale,
             gapScale = lyricsGapScale,
+            focusOffset = focusOffset,
             onSeekTo = onSeekTo,
             modifier = modifier.fillMaxSize(),
         )

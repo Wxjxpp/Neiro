@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLyricsView
@@ -43,6 +44,8 @@ fun AccompanistLyricsPane(
     offsetMs: Long = 0L,
     fontScale: Float = 1f,
     gapScale: Float = 1f,
+    /** 聚焦行（当前句）距离歌词区顶部的偏移：竖屏 150dp；横屏歌词区矮，需要更小。 */
+    focusOffset: Dp = 150.dp,
     onSeekTo: (Long) -> Unit = {},
 ) {
     val synced = remember(lyrics, title, artistName, offsetMs) {
@@ -122,8 +125,8 @@ fun AccompanistLyricsPane(
         // 距离渐变模糊（用户要求恢复）：距聚焦行越远模糊越重，梯度加大更明显
         useBlurEffect = true,
         blurDelta = 6f,
-        // 聚焦行位置下移（用户指定）：行顶对齐到视口约 35%~40% 高度处
-        offset = 150.dp,
+        // 聚焦行位置：行顶对齐到歌词区顶部往下 focusOffset 处（竖屏约 35%~40% 高度）
+        offset = focusOffset,
         gapScale = gapScale,
         modifier = modifier.graphicsLayer {
             compositingStrategy = CompositingStrategy.Auto
