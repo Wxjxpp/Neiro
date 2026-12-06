@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import kotlinx.coroutines.delay
  * - 进入动画用 MutableTransitionState(false) 起步——AnimatedVisibility 初始
  *   visible=true 时不会播 enter 动画，这是此前"只有关闭动画"的根因
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BannerStack(
     banners: List<Banner>,
