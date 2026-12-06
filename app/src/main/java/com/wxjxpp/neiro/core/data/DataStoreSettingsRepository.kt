@@ -31,6 +31,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
 
     private object Keys {
         val FloatingPlayerBar = booleanPreferencesKey("floating_player_bar")
+        val HideStatusBar = booleanPreferencesKey("hide_status_bar")
         val ReplayGain = booleanPreferencesKey("replay_gain")
         val ShowTranslation = booleanPreferencesKey("show_translation")
         val ShuffleMode = stringPreferencesKey("shuffle_mode")
@@ -98,6 +99,14 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
 
     override suspend fun setFloatingPlayerBar(enabled: Boolean) {
         store.edit { it[Keys.FloatingPlayerBar] = enabled }
+    }
+
+    /** 隐藏状态栏（全屏沉浸）。默认关。 */
+    fun observeHideStatusBar(): Flow<Boolean> =
+        store.data.map { it[Keys.HideStatusBar] ?: false }
+
+    suspend fun setHideStatusBar(enabled: Boolean) {
+        store.edit { it[Keys.HideStatusBar] = enabled }
     }
 
     override fun observeReplayGainEnabled(): Flow<Boolean> =
