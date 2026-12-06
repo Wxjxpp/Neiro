@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,6 +105,7 @@ import kotlinx.coroutines.launch
  * - **错误横幅**：取流失败等报错在顶部弹出（安全区内），带关闭按钮 + 上滑关闭。
  */
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MusicPlayerApp(container: AppContainer) {
     val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
@@ -470,6 +472,7 @@ fun MusicPlayerApp(container: AppContainer) {
 }
 
 /** 顶部错误横幅：顶部弹出、左上角关闭按钮、上滑关闭。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ErrorBanner(
     message: String?,
