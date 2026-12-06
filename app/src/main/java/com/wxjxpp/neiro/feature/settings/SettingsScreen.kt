@@ -54,6 +54,7 @@ import com.wxjxpp.neiro.ui.theme.AppTheme
 @Composable
 fun SettingsScreen(
     floatingPlayerBar: Boolean,
+    hideStatusBar: Boolean = false,
     showTranslation: Boolean,
     replayGainEnabled: Boolean = false,
     shuffleMode: ShuffleMode,
@@ -63,6 +64,7 @@ fun SettingsScreen(
     topBarBlurEnabled: Boolean = true,
     ambientGlow: Boolean = true,
     onFloatingPlayerBarChange: (Boolean) -> Unit,
+    onHideStatusBarChange: (Boolean) -> Unit = {},
     onShowTranslationChange: (Boolean) -> Unit,
     onReplayGainChange: (Boolean) -> Unit = {},
     onShuffleModeChange: (ShuffleMode) -> Unit,
@@ -244,6 +246,13 @@ fun SettingsScreen(
                         subtitle = "将底部播放栏显示为悬浮卡片",
                         checked = floatingPlayerBar,
                         onCheckedChange = onFloatingPlayerBarChange,
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
+                    SwitchRow(
+                        title = "隐藏状态栏",
+                        subtitle = "全屏沉浸显示，状态栏隐藏（从屏幕顶部下滑可临时唤出）",
+                        checked = hideStatusBar,
+                        onCheckedChange = onHideStatusBarChange,
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.dimens.spaceMd))
                     Text(
