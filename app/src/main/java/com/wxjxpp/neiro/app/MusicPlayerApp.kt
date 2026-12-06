@@ -104,8 +104,11 @@ import kotlinx.coroutines.launch
  *   底层页面同样做 Z 轴下沉。
  * - **错误横幅**：取流失败等报错在顶部弹出（安全区内），带关闭按钮 + 上滑关闭。
  */
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalSharedTransitionApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun MusicPlayerApp(container: AppContainer) {
     val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
