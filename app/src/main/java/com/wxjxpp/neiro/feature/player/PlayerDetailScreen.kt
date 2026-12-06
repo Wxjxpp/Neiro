@@ -117,8 +117,8 @@ private const val PURE_MODE_LONG_PRESS_MS = 290L
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
     ExperimentalFoundationApi::class,
+    ExperimentalLayoutApi::class,
 )
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerDetailScreen(
     state: PlaybackState,
