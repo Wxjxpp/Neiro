@@ -24,9 +24,13 @@ fun rememberSmoothPositionMs(positionMs: Long, isPlaying: Boolean): LongState {
     val positionState = rememberUpdatedState(positionMs)
     val smooth = remember { mutableLongStateOf(positionMs) }
 
-    // 暂停 / 拖动进度条期间：直接跟随外部进度
+    // 暂停 / 拖动进度条期间：直接跟随外部进度。
+    // 暂停瞬间若外部进度尚未采样到位，回退到外部值会让横幅歌词倒回去——
+    // 因此只在外部进度与当前显示值偏差明显（真实 seek）时才覆盖。
     LaunchedEffect(positionMs, isPlaying) {
-        if (!isPlaying) smooth.longValue = positionMs
+        if (!isPlaying && abs(smooth.longValue - positionMs) > 300L) {
+            smooth.longValue = positionMs
+        }
     }
 
     LaunchedEffect(isPlaying) {

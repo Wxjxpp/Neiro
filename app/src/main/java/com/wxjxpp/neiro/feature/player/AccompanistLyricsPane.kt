@@ -67,14 +67,17 @@ fun AccompanistLyricsPane(
         var anchorPos = positionState.value.toLong()
         var anchorNanos = withFrameNanos { it }
         var lastExternal = anchorPos
+        // 上一帧是否在播放：用于识别"播放↔暂停"的切换瞬间
+        var wasPlaying = playingState.value
         while (true) {
             withFrameNanos { frame ->
                 val external = positionState.value.toLong()
+                val playing = playingState.value
                 if (external != lastExternal) {
                     lastExternal = external
                     val shown = smoothPosition.longValue
                     val drift = shown - external
-                    if (abs(drift) > 300 || !playingState.value) {
+                    if (abs(drift) > 300 || !playing) {
                         // 大偏差（seek / 起播 / 卡顿缓冲）：硬锚定
                         anchorPos = external
                         anchorNanos = frame
@@ -85,11 +88,24 @@ fun AccompanistLyricsPane(
                         anchorPos -= drift / 8
                     }
                 }
-                smoothPosition.longValue = if (playingState.value) {
-                    anchorPos + (frame - anchorNanos) / 1_000_000L
-                } else {
-                    anchorPos
+                if (playing) {
+                    if (!wasPlaying) {
+                        // 暂停→恢复：锚点时间重置到当前帧，否则暂停时长会被算进外推，
+                        // 恢复瞬间歌词直接往前跳一大段
+                        anchorPos = smoothPosition.longValue
+                        anchorNanos = frame
+                    }
+                    smoothPosition.longValue = anchorPos + (frame - anchorNanos) / 1_000_000L
+                } else if (wasPlaying) {
+                    // 播放→暂停的瞬间：把锚点对齐到**当前显示值**而不是回退到旧锚点。
+                    // 原实现暂停时直接 smoothPosition = anchorPos，丢掉了"锚点之后已流逝的时间"，
+                    // 高亮行因此回滚到锚点所在的那一句（表现为"暂停后歌词倒回去几句"）。
+                    // 暂停期间外部进度仍会随 seek / 采样推进，上面 external != lastExternal
+                    // 分支会硬锚定，所以这里只在切换瞬间对齐一次即可。
+                    anchorPos = smoothPosition.longValue
+                    anchorNanos = frame
                 }
+                wasPlaying = playing
             }
         }
     }

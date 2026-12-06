@@ -602,6 +602,81 @@ fun PlayerDetailScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            androidx.compose.material3.TextButton(onClick = onMatchLyrics) {
+                                Text("从网络匹配歌词")
+                            }
+                        }
+                    } else {
+                        // Expr 实验：Accompanist 歌词渲染（黏滞弹簧行切换动画）
+                        AccompanistLyricsPane(
+                            lyrics = lyrics,
+                            positionMs = state.positionMs,
+                            title = song.title,
+                            artistName = song.artistName,
+                            isPlaying = state.isPlaying,
+                            showTranslation = translationOn,
+                            offsetMs = lyricsOffsetMs,
+                            fontScale = lyricsFontScale,
+                            gapScale = lyricsGapScale,
+                            onSeekTo = onSeekTo,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                }
+            }
+        }
+        // 变形封面（根层）：单一实例在「播放页大图」与「歌词页头部小图」之间做矩形插值。
+        // 纯位移 + 尺寸变化：无淡入淡出、无实例切换；拖拽全量转发保证跟手，点击进入歌词页。
+        run {
+            val tMorph = lyricPhase.coerceIn(0f, 1f)
+            val density = LocalDensity.current
+            val screenWpx = with(density) { configuration.screenWidthDp.dp.toPx() }
+            val screenHpx = with(density) { configuration.screenHeightDp.dp.toPx() }
+            val statusBarPx = with(density) { statusBarPadding.calculateTopPadding().toPx() }
+            val spaceSmPx = with(density) { dimens.spaceSm.toPx() }
+            val coverTarget = dimens.detailCoverSize * 1.10f
+            // 横屏左栏可用高度较小，封面按视口缩放，避免压住底部控制台。
+            val effectiveCoverTarget = if (isWidePlayer) {
+                coverTarget.coerceAtMost((configuration.screenHeightDp * 0.36f).dp)
+            } else {
+                coverTarget
+            }
+            val bigSizePx = with(density) { effectiveCoverTarget.toPx() }
+            val smallLeftPx = with(density) { 12.dp.toPx() }
+            val leftPanelWidthPx = if (isWidePlayer) screenWpx * 0.5f else screenWpx
+            val bigLeft = (leftPanelWidthPx - bigSizePx) / 2f
+            val bigTop = if (isWidePlayer) {
+                statusBarPx + with(density) { 88.dp.toPx() }
+            } else {
+                mainAreaTopPx + screenHpx * 0.25f - statusBarPx - spaceSmPx
+            }
+            val smallTop = statusBarPx + spaceSmPx + with(density) { 4.dp.toPx() }
+            SongCover(
+                song = song,
+                size = with(density) { androidx.compose.ui.unit.lerp(coverTarget, 52.dp, tMorph) },
+                radius = with(density) {
+                    androidx.compose.ui.unit.lerp(dimens.detailCoverRadius, 9.dp, tMorph)
+                },
+                // 详情页大图走独立全清缓存键：歌词页往返不再命中低清缓存
+                fullQuality = true,
+                // 解码尺寸钉在大图最大端：歌词页阶段也按大图解码，
+                // 回到大图时直接命中同一张高清位图（避免小图放大复用→发糊）
+                fullQualitySize = effectiveCoverTarget,
+                modifier = Modifier
+                    .offset(
+                        x = with(density) { (bigLeft + (smallLeftPx - bigLeft) * tMorph).toDp() },
+                        y = with(density) { (bigTop + (smallTop - bigTop) * tMorph).toDp() },
+                    )
+                    // 注意：不加 shadowElevation——graphicsLayer 阴影是矩形轮廓，
+                    // 不跟随圆角，会在封面背后露出方形阴影边角
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = onDragEnd,
+                            onDragCancel = onDragEnd,
+                        ) { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount)
                         }
                     }
                 }

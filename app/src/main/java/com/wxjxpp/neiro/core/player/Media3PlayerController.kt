@@ -155,6 +155,17 @@ class Media3PlayerController(
      */
     var remoteUrlResolver: (suspend (Song) -> RemoteUrl)? = null
 
+    /**
+     * 在线随机续播选曲回调。
+     *
+     * 随机播放（shuffle）开启时，当前歌曲播完后**跳过播放列表**，
+     * 由该回调从在线曲库（榜单等）里随机挑一首不在 [excludeIds] 中的歌返回。
+     * 返回 null（无在线音源 / 拉取失败）时回退到队列内推进，行为与原来一致。
+     *
+     * 与 [remoteUrlResolver] 一样用回调注入，播放层不必知道"发现页/音源"这些概念。
+     */
+    var onlineRandomProvider: (suspend (excludeIds: Set<String>) -> Song?)? = null
+
     /** 播放相关的可展示错误（取流失败、解码失败）。 */
     var onPlaybackError: ((String) -> Unit)? = null
 
@@ -659,7 +670,7 @@ class Media3PlayerController(
                 onPlayer { it.play() }
             }
 
-            RepeatMode.All -> advance(forward = true, userTriggered = false)
+            RepeatMode.All -> advanceOrOnlineRandom()
 
             RepeatMode.Off -> {
                 val list = _queue.value
@@ -668,9 +679,51 @@ class Media3PlayerController(
                     _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
                     stopProgressTicker()
                 } else {
-                    advance(forward = true, userTriggered = false)
+                    advanceOrOnlineRandom()
                 }
             }
+        }
+    }
+
+    /**
+     * 自动续播：随机播放开启时**跳过播放列表**，改从在线曲库随机取一首。
+     *
+     * 用户诉求："歌曲随机播放只针对播放列表里的歌曲，无法针对在线随机播放"，
+     * 期望播完后从在线歌曲里再选一首接着放。
+     * 选中的在线歌曲**不写入播放列表**，避免列表被无限撑大；
+     * 取不到（无在线音源 / 榜单拉取失败）时回退到队列内推进，行为与原来一致。
+     */
+    private fun advanceOrOnlineRandom() {
+        val provider = onlineRandomProvider
+        if (!_state.value.shuffle || provider == null) {
+            advance(forward = true, userTriggered = false)
+            return
+        }
+        // 取消上一次未完成的取流，避免旧结果覆盖新歌
+        resolveJob?.cancel()
+        val generation = ++resolveGeneration
+        val exclude = buildSet {
+            addAll(_queue.value.map { it.id })
+            _state.value.current?.id?.let { add(it) }
+        }
+        _state.update { it.copy(isBuffering = true) }
+        resolveJob = scope.launch {
+            val picked = runCatching { provider(exclude) }.getOrNull()
+            // 期间用户已手动切歌：过期结果直接丢弃
+            if (generation != resolveGeneration) return@launch
+            if (picked == null) {
+                _state.update { it.copy(isBuffering = false) }
+                // 同上：先清空，避免 advance → prepare 取消掉当前这个选曲协程
+                resolveJob = null
+                advance(forward = true, userTriggered = false)
+                return@launch
+            }
+            retriedSongId = null
+            // 先清空 resolveJob：prepare → resolveAndPlay 会 cancel 旧的取流任务，
+            // 这里不能让"选曲任务"取消掉自己。
+            resolveJob = null
+            _state.update { it.copy(current = picked, durationMs = picked.durationMs, positionMs = 0L) }
+            prepare(picked, playWhenReady = true)
         }
     }
 

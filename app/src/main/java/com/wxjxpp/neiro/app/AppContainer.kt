@@ -309,6 +309,8 @@ private val registry = DefaultMusicSourceRegistry(
         appScope.launch { runCatching { statsRepository.recordAppLaunch() } }
         // 在线歌曲取流：交给对应平台的音源
         media3Controller.remoteUrlResolver = { song -> resolveRemoteUrl(song) }
+        // 在线随机续播：随机播放开启时，播完后跳过播放列表，从榜单里随机取一首在线歌曲
+        media3Controller.onlineRandomProvider = { excludeIds -> pickRandomOnlineSong(excludeIds) }
         // 取流/播放错误改为顶部横幅（可关闭），不再用底部 Snackbar
         media3Controller.onPlaybackError = { message -> showError(message) }
 
@@ -486,6 +488,31 @@ override suspend fun resolveRemoteUrl(song: Song): Media3PlayerController.Remote
         return Media3PlayerController.RemoteUrl.Failure(
             "「${song.title}」各音质档位均取流失败：\n" + failures.takeLast(4).joinToString("\n")
         )
+    }
+
+    /**
+     * 在线随机续播选曲：从发现页内置榜单里随机取一首不在 [excludeIds] 中的在线歌曲。
+     *
+     * 供 [Media3PlayerController.onlineRandomProvider] 使用：随机播放开启且当前歌曲播完时，
+     * 播放层会跳过播放列表，调用这里从在线曲库再选一首接着放。
+     *
+     * 返回 null 的场景（播放层回退到队列内推进）：
+     * - 没有启用任何外置音源（榜单歌曲无法挂载音源，[DiscoverRepository] 会过滤掉）
+     * - 榜单接口拉取失败
+     * - 候选全部被 [excludeIds] 排除
+     */
+    private suspend fun pickRandomOnlineSong(excludeIds: Set<String>): Song? {
+        // 没有可用音源时榜单歌曲根本无法生成，直接放弃（避免无意义的网络请求）
+        if (activeOnlineSources.isEmpty()) return null
+        val toplists = discoverRepository.toplists
+        if (toplists.isEmpty()) return null
+        // 随机挑一个榜单，避免每次续播都只从热歌榜取
+        val ref = toplists.random()
+        val candidates = runCatching { discoverRepository.toplistSongs(ref.id, limit = 50) }
+            .getOrDefault(emptyList())
+            .filter { it.id !in excludeIds }
+        if (candidates.isEmpty()) return null
+        return candidates.random()
     }
 
     /** 测试音源握手：校验脚本引擎已成功加载该音源并完成能力上报（QuickJS 执行通过）。

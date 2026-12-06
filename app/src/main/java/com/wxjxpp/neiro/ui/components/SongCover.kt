@@ -13,11 +13,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import coil.size.Scale
+import coil.size.Size
 import com.wxjxpp.neiro.core.model.Song
 
 /**
@@ -40,6 +42,8 @@ fun SongCover(
     radius: Dp,
     modifier: Modifier = Modifier,
     fullQuality: Boolean = false,
+    /** fullQuality 时钉住的解码尺寸（dp）；缺省用当前 [size]。 */
+    fullQualitySize: Dp? = null,
 ) = SongCover(
     coverUri = song.coverUri,
     seedColor = song.coverSeedColor,
@@ -47,6 +51,7 @@ fun SongCover(
     radius = radius,
     modifier = modifier,
     fullQuality = fullQuality,
+    fullQualitySize = fullQualitySize,
 )
 @Composable
 fun SongCover(
@@ -55,8 +60,13 @@ fun SongCover(
     size: Dp,
     radius: Dp,
     modifier: Modifier = Modifier,
-    /** Expr：详情页大图模式——按原图解码并固定缓存键，避免动画尺寸变化命中低清缓存。 */
+    /**
+     * Expr：详情页大图模式——解码尺寸钉死在 [fullQualitySize]（大图最大尺寸），
+     * 不跟随布局尺寸变化。详见下方注释。
+     */
     fullQuality: Boolean = false,
+    /** fullQuality 时钉住的解码尺寸（dp）；缺省用当前 [size]。 */
+    fullQualitySize: Dp? = null,
 ) {
     val shaped = modifier.size(size).clip(RoundedCornerShape(radius))
     if (coverUri.isNullOrBlank()) {
@@ -78,7 +88,24 @@ fun SongCover(
     }
     // ImageRequest 只在 uri/尺寸模式变化时重建（避免每次重组都构造新请求对象，
     // 那会导致 Coil 认为是新请求并重新走一遍 key 计算）
-    val request = remember(coverUri, fullQuality) {
+    //
+    // Expr：详情页大图（fullQuality）必须**显式钉住解码尺寸**。
+    // 根因（Coil 2.7 AsyncImage 内部行为）：
+    //   1. AsyncImage 用 requestOfWithSizeResolver() = remember(model, sizeResolver) 缓存请求；
+    //   2. 默认 sizeResolver 是同一个 ConstraintsSizeResolver 实例，随布局约束变化但**实例不变**；
+    //   3. DefaultModelEqualityDelegate 只比较 sizeResolver 的引用（RealSizeResolver 才按值比较），
+    //      于是尺寸变化后 model 仍判定"相等"，painter 的 snapshotFlow{request} 不发射 → 不重新请求。
+    // 结果：在歌词页（52dp）切歌时按小尺寸解码，回到大图页 coverUri 未变 → 沿用那张小图放大 → 发糊。
+    // 修复：显式 size() 走 RealSizeResolver（按 Size 值判等），并把解码目标钉在
+    // **大图最大尺寸**（fullQualitySize）上——歌词页阶段也按大图解码（仅缩小显示），
+    // 回到大图时命中的就是同一张高清位图。
+    val density = LocalDensity.current
+    val fixedDecodePx = if (fullQuality) {
+        with(density) { (fullQualitySize ?: size).roundToPx() }.coerceAtLeast(1)
+    } else {
+        0
+    }
+    val request = remember(coverUri, fullQuality, fixedDecodePx) {
         ImageRequest.Builder(context)
             .data(coverUri)
             .crossfade(true)
@@ -87,9 +114,9 @@ fun SongCover(
                 precision(Precision.EXACT)
                 scale(Scale.FIT)
                 if (fullQuality) {
-                    // 固定全尺寸缓存键：详情页封面在播放页↔歌词页之间尺寸连续变化，
-                    // Coil 默认按请求尺寸缓存——从歌词页回来时命中小图缓存导致低清
-                    memoryCacheKey("neiro_full_$coverUri")
+                    // 显式指定解码尺寸：不跟随布局尺寸变化，内存/磁盘缓存键因此稳定，
+                    // 大图与小图阶段共用同一张高清位图
+                    size(Size(fixedDecodePx, fixedDecodePx))
                 }
             }
             .build()
